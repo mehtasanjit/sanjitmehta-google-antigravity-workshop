@@ -1,0 +1,11 @@
+{
+  "tokenomics-record": {
+    "Stop": [
+      {
+        "type": "command",
+        "timeout": 10,
+        "command": "\"/home/user_alpha_sanjitmehta_altostrat/.nvm/versions/node/v24.19.0/bin/node\" --disable-warning=ExperimentalWarning \"/home/user_alpha_sanjitmehta_altostrat/work/agentic-coding-and-tokenomics-workbench/src/tokenomics/entrypoints/cli.ts\" hook antigravity-cli Stop"
+      }
+    ]
+  }
+}
