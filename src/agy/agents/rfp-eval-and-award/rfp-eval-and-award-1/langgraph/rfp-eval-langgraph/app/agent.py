@@ -57,6 +57,7 @@ from app.scoring_engine import (
     rescore_cached_bids,
     resolve_vendor_bid,
     score_bids,
+    validate_scoring_weights,
 )
 
 load_dotenv()
@@ -152,15 +153,15 @@ class RfpAgentState(EvalSubgraphState):
 
 
 class RouterWeightsInput(BaseModel):
-    """Optional custom weights extracted when buyer asks for a what-if analysis."""
+    """Optional custom weights (0-100 scale, e.g. '60' for 60%) for what-if analysis."""
 
-    net_landed_cost: str | None = Field(default=None, description="Numeric weight for cost.")
-    delivery_speed: str | None = Field(default=None, description="Numeric weight for delivery speed.")
-    warranty_months: str | None = Field(default=None, description="Numeric weight for warranty.")
+    net_landed_cost: str | None = Field(default=None, description="Numeric weight (0-100, e.g. '60') for cost.")
+    delivery_speed: str | None = Field(default=None, description="Numeric weight (0-100, e.g. '20') for delivery speed.")
+    warranty_months: str | None = Field(default=None, description="Numeric weight (0-100, e.g. '15') for warranty.")
     supplier_track_record: str | None = Field(
-        default=None, description="Numeric weight for supplier track record."
+        default=None, description="Numeric weight (0-100, e.g. '5') for supplier track record."
     )
-    payment_terms: str | None = Field(default=None, description="Numeric weight for payment terms.")
+    payment_terms: str | None = Field(default=None, description="Numeric weight (0-100, e.g. '0') for payment terms.")
 
 
 class PoEditInput(BaseModel):
@@ -628,22 +629,25 @@ def what_if_analyst_node(state: RfpAgentState) -> dict[str, Any]:
     default_w = policy.scoring_rubric.weights
 
     try:
-        custom_weights = ScoringWeights(
-            net_landed_cost=Decimal(req["net_landed_cost"])
-            if "net_landed_cost" in req
-            else default_w.net_landed_cost,
-            delivery_speed=Decimal(req["delivery_speed"])
-            if "delivery_speed" in req
-            else default_w.delivery_speed,
-            warranty_months=Decimal(req["warranty_months"])
-            if "warranty_months" in req
-            else default_w.warranty_months,
-            supplier_track_record=Decimal(req["supplier_track_record"])
-            if "supplier_track_record" in req
-            else default_w.supplier_track_record,
-            payment_terms=Decimal(req["payment_terms"])
-            if "payment_terms" in req
-            else default_w.payment_terms,
+        custom_weights = validate_scoring_weights(
+            ScoringWeights(
+                net_landed_cost=Decimal(req["net_landed_cost"])
+                if "net_landed_cost" in req
+                else default_w.net_landed_cost,
+                delivery_speed=Decimal(req["delivery_speed"])
+                if "delivery_speed" in req
+                else default_w.delivery_speed,
+                warranty_months=Decimal(req["warranty_months"])
+                if "warranty_months" in req
+                else default_w.warranty_months,
+                supplier_track_record=Decimal(req["supplier_track_record"])
+                if "supplier_track_record" in req
+                else default_w.supplier_track_record,
+                payment_terms=Decimal(req["payment_terms"])
+                if "payment_terms" in req
+                else default_w.payment_terms,
+            ),
+            policy,
         )
         rescored, non_compliant = rescore_cached_bids(normalized_bids, policy, custom_weights)
     except Exception as exc:

@@ -775,3 +775,37 @@ def test_award_gate_and_hard_python_po_gate(
     assert qg_po_v2.ship_to_contact == "Priya Nair"
     assert qg_po_v2.early_payment_applied is True
     assert qg_po_v2.net_landed_usd == Decimal("47922.00")
+
+
+def test_what_if_fractional_weights_normalize_to_100(
+    policy: ProcurementPolicy,
+    all_ten_quotes: list[ExtractedQuoteFacts],
+) -> None:
+    evaluated = [normalize_and_evaluate_bid(q, policy) for q in all_ten_quotes]
+    scored, non_compliant = score_bids(evaluated, policy)
+    cached = scored + non_compliant
+
+    frac_weights = ScoringWeights(
+        net_landed_cost=Decimal("0.60"),
+        delivery_speed=Decimal("0.20"),
+        warranty_months=Decimal("0.15"),
+        supplier_track_record=Decimal("0.05"),
+        payment_terms=Decimal("0.00"),
+    )
+    pct_weights = ScoringWeights(
+        net_landed_cost=Decimal("60"),
+        delivery_speed=Decimal("20"),
+        warranty_months=Decimal("15"),
+        supplier_track_record=Decimal("5"),
+        payment_terms=Decimal("0"),
+    )
+    rescored_frac, _ = rescore_cached_bids(cached, policy, frac_weights)
+    rescored_pct, _ = rescore_cached_bids(cached, policy, pct_weights)
+    assert len(rescored_frac) == 6
+    assert [(b.vendor_id, b.score.total_score) for b in rescored_frac] == [
+        (b.vendor_id, b.score.total_score) for b in rescored_pct
+    ]
+    assert rescored_frac[0].vendor_id == "VND-702"
+    assert rescored_frac[1].vendor_id == "VND-312"
+    assert rescored_frac[1].score is not None and rescored_frac[1].score.total_score == Decimal("88.00")
+

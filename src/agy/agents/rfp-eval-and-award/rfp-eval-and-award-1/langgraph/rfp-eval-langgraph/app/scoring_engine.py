@@ -418,12 +418,25 @@ def validate_scoring_weights(
     weights: ScoringWeights,
     policy: ProcurementPolicy,
 ) -> ScoringWeights:
-    """Validate custom what-if weights (non-negative, summing to rubric total_points)."""
+    """Validate custom what-if weights (non-negative, summing to rubric total_points).
+
+    Also accepts fractional percentages summing to 1.0 (e.g. 0.60/0.20/0.15/0.05/0.00)
+    and normalizes them to the 0-100 rubric scale.
+    """
     for name, value in weights.as_dict().items():
         if value < ZERO:
             raise ValueError(f"Weight '{name}' cannot be negative ({value}).")
     expected_total = policy.scoring_rubric.total_points
     actual_total = weights.total()
+    if expected_total == HUNDRED and actual_total == Decimal("1"):
+        weights = ScoringWeights(
+            net_landed_cost=_q2(weights.net_landed_cost * HUNDRED),
+            delivery_speed=_q2(weights.delivery_speed * HUNDRED),
+            warranty_months=_q2(weights.warranty_months * HUNDRED),
+            supplier_track_record=_q2(weights.supplier_track_record * HUNDRED),
+            payment_terms=_q2(weights.payment_terms * HUNDRED),
+        )
+        actual_total = weights.total()
     if actual_total != expected_total:
         raise ValueError(
             f"Scoring weights must sum to {expected_total}, but got {actual_total}."
